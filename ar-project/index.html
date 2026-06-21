@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AR Gedung UIN SGD Bandung</title>
+
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: #000;
+        overflow: hidden;
+      }
+
+      /* Info Panel */
+      #info-panel {
+        display: none;
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(92vw, 420px);
+        background: rgba(10, 14, 26, 0.92);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(99, 202, 183, 0.35);
+        border-radius: 16px;
+        padding: 20px 22px 16px;
+        color: #e8f4f1;
+        z-index: 9999;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+        animation: slideUp 0.3s ease;
+      }
+      @keyframes slideUp {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      }
+      #info-panel .badge {
+        font-size: 10px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #63cab7;
+        margin-bottom: 6px;
+      }
+      #info-panel h2 {
+        font-size: 18px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 8px;
+        line-height: 1.3;
+      }
+      #info-panel p {
+        font-size: 13px;
+        color: #a8c8c0;
+        line-height: 1.6;
+        margin-bottom: 14px;
+      }
+      #info-panel .panel-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      #btn-audio {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: #63cab7;
+        color: #0a0e1a;
+        border: none;
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      #btn-audio:hover {
+        background: #7ddece;
+      }
+      #btn-audio.playing {
+        background: #e07b54;
+        color: #fff;
+      }
+      #btn-close {
+        width: 40px;
+        height: 40px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 10px;
+        color: #aaa;
+        font-size: 18px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #btn-close:hover {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+      }
+
+      /* Scan hint */
+      #scan-hint {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: rgba(255, 255, 255, 0.5);
+        pointer-events: none;
+        z-index: 100;
+        transition: opacity 0.5s;
+      }
+      #scan-hint .crosshair {
+        width: 60px;
+        height: 60px;
+        border: 2px solid rgba(99, 202, 183, 0.6);
+        border-radius: 8px;
+        margin: 0 auto 12px;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 0.5;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.08);
+        }
+      }
+      #scan-hint span {
+        font-size: 13px;
+        letter-spacing: 1px;
+      }
+      #scan-hint.hidden {
+        opacity: 0;
+      }
+
+      /* Tap hint */
+      #tap-hint {
+        display: none;
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(99, 202, 183, 0.15);
+        border: 1px solid rgba(99, 202, 183, 0.4);
+        color: #63cab7;
+        font-size: 12px;
+        padding: 8px 18px;
+        border-radius: 20px;
+        z-index: 999;
+        letter-spacing: 0.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="scan-hint">
+      <div class="crosshair"></div>
+      <span>Arahkan kamera ke marker</span>
+    </div>
+
+    <div id="tap-hint">👆 Tap gedung untuk info</div>
+
+    <div id="info-panel">
+      <div class="badge" id="panel-badge">Fasilitas Akademik</div>
+      <h2 id="panel-title">Nama Gedung</h2>
+      <p id="panel-desc">Deskripsi gedung.</p>
+      <div class="panel-actions">
+        <button id="btn-audio" onclick="toggleAudio()">
+          <span id="audio-icon">▶</span>
+          <span id="audio-label">Putar Narasi</span>
+        </button>
+        <button id="btn-close" onclick="closePanel()">✕</button>
+      </div>
+    </div>
+
+    <!-- Audio files — ganti src sesuai file kamu -->
+    <audio
+      id="audio-rachmat"
+      src="audio/rachmat_djatnika.mp3"
+      preload="auto"
+    ></audio>
+    <audio
+      id="audio-solahuddin"
+      src="audio/solahuddin_sanusi.mp3"
+      preload="auto"
+    ></audio>
+    <audio
+      id="audio-language"
+      src="audio/language_centre.mp3"
+      preload="auto"
+    ></audio>
+
+    <!-- ════════════════════════════
+     A-FRAME SCENE
+════════════════════════════ -->
+    <a-scene
+      embedded
+      arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;"
+      renderer="logarithmicDepthBuffer: true; antialias: true;"
+      vr-mode-ui="enabled: false"
+    >
+      <a-assets>
+        <!-- Ganti src dengan path model 3D gedung kamu -->
+        <a-asset-item
+          id="model-rachmat"
+          src="models/rachmat_djatnika.glb"
+        ></a-asset-item>
+        <a-asset-item
+          id="model-solahuddin"
+          src="models/solahuddin_sanusi.glb"
+        ></a-asset-item>
+        <a-asset-item
+          id="model-language"
+          src="models/language_centre.glb"
+        ></a-asset-item>
+      </a-assets>
+
+      <!-- MARKER 1 — Rachmat Djatnika
+       Ganti url dengan file .patt marker kamu -->
+      <a-marker
+        type="pattern"
+        url="markers/marker_rachmat.patt"
+        id="marker-rachmat"
+      >
+        <a-entity
+          gltf-model="#model-rachmat"
+          scale="0.3 0.3 0.3"
+          position="0 0 0"
+          class="clickable"
+          data-gedung="rachmat"
+        ></a-entity>
+        <a-text
+          value="Rachmat Djatnika"
+          align="center"
+          position="0 1.2 0"
+          scale="0.8 0.8 0.8"
+          color="#63cab7"
+        ></a-text>
+      </a-marker>
+
+      <!-- MARKER 2 — Solahuddin Sanusi -->
+      <a-marker
+        type="pattern"
+        url="markers/marker_solahuddin.patt"
+        id="marker-solahuddin"
+      >
+        <a-entity
+          gltf-model="#model-solahuddin"
+          scale="0.3 0.3 0.3"
+          position="0 0 0"
+          class="clickable"
+          data-gedung="solahuddin"
+        ></a-entity>
+        <a-text
+          value="Solahuddin Sanusi"
+          align="center"
+          position="0 1.2 0"
+          scale="0.8 0.8 0.8"
+          color="#63cab7"
+        ></a-text>
+      </a-marker>
+
+      <!-- MARKER 3 — Language Centre -->
+      <a-marker
+        type="pattern"
+        url="markers/marker_language.patt"
+        id="marker-language"
+      >
+        <a-entity
+          gltf-model="#model-language"
+          scale="0.3 0.3 0.3"
+          position="0 0 0"
+          class="clickable"
+          data-gedung="language"
+        ></a-entity>
+        <a-text
+          value="Language Centre"
+          align="center"
+          position="0 1.2 0"
+          scale="0.8 0.8 0.8"
+          color="#63cab7"
+        ></a-text>
+      </a-marker>
+
+      <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+      // ════════════════════════════
+      //  DATA GEDUNG — edit di sini
+      // ════════════════════════════
+      const gedungData = {
+        rachmat: {
+          badge: "Perpustakaan Utama",
+          title: "Gedung Rachmat Djatnika",
+          desc: "Perpustakaan utama kampus UIN Sunan Gunung Djati Bandung yang menjadi pusat literasi dan sumber referensi akademik bagi seluruh civitas kampus.",
+          audioId: "audio-rachmat",
+        },
+        solahuddin: {
+          badge: "Laboratorium Terpadu",
+          title: "Gedung Solahuddin Sanusi",
+          desc: "Kompleks laboratorium terpadu yang menunjang kebutuhan praktikum dan riset berbagai program studi di lingkungan kampus UIN SGD Bandung.",
+          audioId: "audio-solahuddin",
+        },
+        language: {
+          badge: "Pusat Bahasa",
+          title: "Gedung Language Centre",
+          desc: "Fasilitas yang menyelenggarakan program peningkatan kemampuan bahasa asing bagi mahasiswa dan tenaga pendidik UIN Sunan Gunung Djati Bandung.",
+          audioId: "audio-language",
+        },
+      };
+
+      let activeAudio = null;
+      let isPlaying = false;
+      let markerVisible = false;
+
+      // Marker found / lost → tampil/sembunyikan hint
+      ["rachmat", "solahuddin", "language"].forEach((key) => {
+        const marker = document.getElementById("marker-" + key);
+        marker.addEventListener("markerFound", () => {
+          markerVisible = true;
+          document.getElementById("scan-hint").classList.add("hidden");
+          document.getElementById("tap-hint").style.display = "block";
+        });
+        marker.addEventListener("markerLost", () => {
+          document.getElementById("tap-hint").style.display = "none";
+        });
+      });
+
+      // Tap model 3D → buka info panel
+      document.querySelector("a-scene").addEventListener("click", (e) => {
+        const el = e.target;
+        if (!el.classList.contains("clickable")) return;
+        const key = el.getAttribute("data-gedung");
+        if (key && gedungData[key]) openPanel(key);
+      });
+
+      function openPanel(key) {
+        const data = gedungData[key];
+        document.getElementById("panel-badge").textContent = data.badge;
+        document.getElementById("panel-title").textContent = data.title;
+        document.getElementById("panel-desc").textContent = data.desc;
+        stopAudio();
+        activeAudio = document.getElementById(data.audioId);
+        document.getElementById("info-panel").style.display = "block";
+        document.getElementById("tap-hint").style.display = "none";
+      }
+
+      function closePanel() {
+        stopAudio();
+        document.getElementById("info-panel").style.display = "none";
+        if (markerVisible)
+          document.getElementById("tap-hint").style.display = "block";
+      }
+
+      function toggleAudio() {
+        if (!activeAudio) return;
+        if (isPlaying) {
+          stopAudio();
+        } else {
+          activeAudio.play();
+          isPlaying = true;
+          document.getElementById("audio-icon").textContent = "⏸";
+          document.getElementById("audio-label").textContent = "Pause Narasi";
+          document.getElementById("btn-audio").classList.add("playing");
+          activeAudio.onended = resetAudioBtn;
+        }
+      }
+
+      function stopAudio() {
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+        }
+        resetAudioBtn();
+      }
+
+      function resetAudioBtn() {
+        isPlaying = false;
+        document.getElementById("audio-icon").textContent = "▶";
+        document.getElementById("audio-label").textContent = "Putar Narasi";
+        document.getElementById("btn-audio").classList.remove("playing");
+      }
+    </script>
+  </body>
+</html>
